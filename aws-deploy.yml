@@ -1,0 +1,62 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - "app/**"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "app/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform:
+    name: fmt / validate / plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile check the Lambda
+        run: python3 -m py_compile ../app/handler.py
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.0"
+
+      - name: Terraform fmt (check)
+        run: terraform fmt -check -diff
+
+      - name: Terraform init
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        # No AWS credentials are needed for a syntax-only plan check here;
+        # a real plan against AWS needs credentials, so this step is
+        # skipped on forks / when no credentials are configured.
+        # To enable a real plan, add AWS credentials as repository secrets
+        # and remove the `if:` below.
+        if: false
+        run: terraform plan -input=false
+
+  # Apply is deliberately manual. There is no apply job in this workflow.
+  # Apply from a local machine after reviewing the plan:
+  #   cd terraform && terraform init && terraform plan && terraform apply
